@@ -82,16 +82,45 @@ const n = (v) => +v.toFixed(1); // keep SVG numbers short
 /** Effective animation speed multiplier (global theme speed * optional module speed). */
 const animSpeed = (theme, opt) => Math.max(0.1, (Number(theme?.animation_speed) || 1) * (Number(opt?.animation_speed) || 1));
 
-/** One <path> "d" drawing all dots, so the files stay small. */
-function dotPath(points, r, shape) {
-  return points.map(([x, y]) => {
-    if (shape === "square") return `M${n(x - r)} ${n(y - r)}h${n(2 * r)}v${n(2 * r)}h${n(-2 * r)}z`;
-    if (shape === "rounded") {
-      const k = n(r * 0.45), s = n(2 * r - 2 * k);
-      return `M${n(x - r + k)} ${n(y - r)}h${s}q${k} 0 ${k} ${k}v${s}q0 ${k} ${-k} ${k}h${-s}q${-k} 0 ${-k} ${-k}v${-s}q0 ${-k} ${k} ${-k}z`;
-    }
-    return `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0z`;
-  }).join("");
+/** A number given in tenths, as short as SVG allows ("-.5", "12.3"). */
+const tenths = (v) => String(v / 10).replace(/^(-?)0\./, "$1.");
+
+/**
+ * Path data for many small marks: every point (rounded to 0.1) becomes a relative
+ * move followed by `mark`, which must end where it started (a leading "m" counts as
+ * absolute). About 8 characters per dot instead of ~45 for two arcs.
+ */
+function markData(points, mark) {
+  let d = "", px = 0, py = 0;
+  for (const [x, y] of points) {
+    const X = Math.round(x * 10), Y = Math.round(y * 10);
+    const a = tenths(X - px), b = tenths(Y - py);
+    d += `m${a}${b[0] === "-" || (b[0] === "." && a.includes(".")) ? "" : " "}${b}${mark}`;
+    px = X; py = Y;
+  }
+  return d;
+}
+
+/**
+ * All dots of one colour as one <path>, so the files stay small. Circles and squares
+ * are zero-length strokes with round / square caps; rounded squares are small squares
+ * with a round-joined stroke (corner radius 0.45 r).
+ */
+function dots(points, r, fill, shape = "circle", attrs = "") {
+  if (!points.length) return "";
+  if (shape === "rounded") {
+    const a = Math.round(r * 11) / 10, h = a / 2, s = tenths(Math.round(a * 10));
+    return `<path fill="${fill}" stroke="${fill}" stroke-width="${n(r * 0.9)}" stroke-linejoin="round"${attrs} ` +
+      `d="${markData(points.map(([x, y]) => [x - h, y - h]), `h${s}v${s}h-${s}z`)}"/>`;
+  }
+  return `<path stroke="${fill}" stroke-width="${n(2 * r)}" stroke-linecap="${shape === "square" ? "square" : "round"}"${attrs} ` +
+    `d="${markData(points, "h0")}"/>`;
+}
+
+/** A horizontal bar of `count` round dots, the first `filled` in fg, the rest dim. */
+function dotBar(theme, x, y, count, filled, step, r) {
+  const at = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => [x + (from + i) * step, y]);
+  return dots(at(0, filled), r, theme.fg) + dots(at(filled, count), r, theme.dim);
 }
 
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -169,8 +198,7 @@ export function painter(theme, font, styleOverride) {
     const { points, width, height } = layout(str, pitch, big ? large : small, { gap, slant: theme.slant });
     const w = width + 2 * radius, h = height + 2 * radius;
     const ox = (anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x) + radius;
-    const d = dotPath(points.map(([px, py]) => [px + ox, py + y + radius]), radius, theme.shape);
-    return { svg: d ? `<path fill="${fill}" d="${d}"/>` : "", w, h };
+    return { svg: dots(points.map(([px, py]) => [px + ox, py + y + radius]), radius, fill, theme.shape), w, h };
   }
 
   /** Width of `str` at pitch 1 (scales linearly), for fitting. */
@@ -447,8 +475,7 @@ export function statsCard(p, theme, s, languages) {
     for (const [name, pct] of langs) {
       parts.push(p.text(p.truncate(name, 3.0, 220), 24, y, { pitch: 3.0, fill: theme.fg }).svg);
       const filled = Math.max(1, Math.round((pct / 100) * 44));
-      for (let k = 0; k < 44; k++)
-        parts.push(`<circle cx="${263 + k * 11}" cy="${y + 8}" r="3" fill="${k < filled ? theme.fg : theme.dim}"/>`);
+      parts.push(dotBar(theme, 263, y + 8, 44, filled, 11, 3));
       parts.push(p.text(`${Math.round(pct)}%`, W - 24, y, { pitch: 3.0, fill: theme.muted, anchor: "end" }).svg);
       y += 30;
     }
@@ -461,16 +488,17 @@ export function activityCard(p, theme, calendar, weeks) {
   const pitch = (W - 48) / Math.max(cols.length, 1), r = n(pitch * 0.32);
   const opacity = [0, 0.3, 0.5, 0.75, 1];
   const head = p.text(`${calendar.total} CONTRIBUTIONS IN THE LAST YEAR`, 24, 20, { pitch: 3.0, fill: theme.muted });
-  const dots = cols.flatMap((week, x) => week.map((level, y) =>
-    `<circle cx="${n(24 + pitch * (x + 0.5))}" cy="${n(54 + pitch * (y + 0.5))}" r="${r}" fill="${level ? theme.fg : theme.dim}"` +
-    (level && level < 4 ? ` fill-opacity="${opacity[level]}"` : "") + "/>"));
-  return p.card(W, Math.round(54 + pitch * 7 + 20), head.svg + dots.join(""));
+  const byLevel = [[], [], [], [], []]; // one path per level
+  cols.forEach((week, x) => week.forEach((level, y) => byLevel[level]?.push([24 + pitch * (x + 0.5), 54 + pitch * (y + 0.5)])));
+  const grid = byLevel.map((pts, level) =>
+    dots(pts, r, level ? theme.fg : theme.dim, "circle", level && level < 4 ? ` stroke-opacity="${opacity[level]}"` : "")).join("");
+  return p.card(W, Math.round(54 + pitch * 7 + 20), head.svg + grid);
 }
 
 export function dividerSvg(theme) {
-  const dots = [];
-  for (let x = 6; x < CARD_W; x += 14) dots.push(`<circle cx="${x}" cy="12" r="1.8"/>`);
-  return svgDoc(CARD_W, 24, `<g fill="${theme.faint}">${dots.join("")}</g>`);
+  const pts = [];
+  for (let x = 6; x < CARD_W; x += 14) pts.push([x, 12]);
+  return svgDoc(CARD_W, 24, dots(pts, 1.8, theme.faint));
 }
 
 /**
@@ -564,7 +592,7 @@ export function bannerSvg(p, theme, opt, image, invert = false) {
           const cx0 = left + pitch * theme.dot;
           const cy = (p.large.rows - 1) * pitch + pitch * theme.dot;
           const pts = Array.from({ length: p.large.cols }, (_, c) => [cx0 + c * pitch, cy]);
-          cursorSvg = `<g class="kc"><path class="k" fill="${theme.fg}" d="${dotPath(pts, pitch * theme.dot, theme.shape)}"/></g>`;
+          cursorSvg = `<g class="kc">${dots(pts, pitch * theme.dot, theme.fg, theme.shape, ' class="k"')}</g>`;
 
           const moveStops = [`0%{transform:translateX(0)}`];
           for (let i = 0; i < n1; i++) {
@@ -615,7 +643,7 @@ export function bannerSvg(p, theme, opt, image, invert = false) {
           const cx = left + (title ? n1 * advance * pitch : 0) + pitch * theme.dot;
           const cy = (p.large.rows - 1) * pitch + pitch * theme.dot;
           const pts = Array.from({ length: p.large.cols }, (_, c) => [cx + c * pitch, cy]);
-          cursorSvg = `<path class="k" fill="${theme.fg}" d="${dotPath(pts, pitch * theme.dot, theme.shape)}"/>`;
+          cursorSvg = dots(pts, pitch * theme.dot, theme.fg, theme.shape, ' class="k"');
           css.push(`.k{animation:blink ${n(1.1 / speed)}s step-end infinite}@keyframes blink{50%{opacity:0}}`);
         }
       }
@@ -676,7 +704,9 @@ export function timelineCard(p, theme, rows) {
   const W = CARD_W, ROW = 70, lineX = 196, x = lineX + 28, top = 26;
   const parts = [];
   const H = top + rows.length * ROW;
-  for (let y = top + 8; y < H - ROW + 12; y += 8) parts.push(`<circle cx="${lineX}" cy="${y}" r="1.6" fill="${theme.faint}"/>`);
+  const line = [];
+  for (let y = top + 8; y < H - ROW + 12; y += 8) line.push([lineX, y]);
+  parts.push(dots(line, 1.6, theme.faint));
   rows.forEach(([when, title, detail], i) => {
     const y = top + i * ROW;
     parts.push(p.text(p.truncate(when, 2.4, 150), lineX - 24, y + 2, { pitch: 2.4, fill: theme.muted, anchor: "end" }).svg,
@@ -789,9 +819,7 @@ export function spokenCard(p, theme, rows, style = "bars") {
     const pct = Math.min(100, Math.max(10, Number(pctStr) || 100));
     parts.push(p.text(p.truncate(lang, 3.0, 220), pad, y, { pitch: 3.0, fill: theme.fg }).svg);
     const dotsCount = 34, filled = Math.max(1, Math.round((pct / 100) * dotsCount));
-    for (let k = 0; k < dotsCount; k++) {
-      parts.push(`<circle cx="${260 + k * 11}" cy="${y + 9}" r="3.2" fill="${k < filled ? theme.fg : theme.dim}"/>`);
-    }
+    parts.push(dotBar(theme, 260, y + 9, dotsCount, filled, 11, 3.2));
     if (level) {
       parts.push(p.text(p.truncate(level, 2.4, 210), W - pad, y + 2, { pitch: 2.4, fill: theme.muted, anchor: "end" }).svg);
     }
@@ -877,9 +905,7 @@ export function steamCard(p, theme, games, opt) {
     const barX = 365, dotsCount = 26;
     const ratio = Math.min(1, Math.max(0, (primary || g.total) / maxVal));
     const filled = primary > 0 ? Math.max(1, Math.round(ratio * dotsCount)) : 0;
-    for (let k = 0; k < dotsCount; k++) {
-      parts.push(`<circle cx="${barX + k * 10.5}" cy="${y + 8}" r="3" fill="${k < filled ? theme.fg : theme.dim}"/>`);
-    }
+    parts.push(dotBar(theme, barX, y + 8, dotsCount, filled, 10.5, 3));
 
     parts.push(p.text(rightText, W - pad, y + 1, { pitch: 2.5, fill: theme.muted, anchor: "end" }).svg);
     y += 34;
@@ -985,10 +1011,7 @@ export function portfolioCard(p, theme, allocations, history, opt) {
       const op = opacities[i % opacities.length];
       parts.push(`<rect x="${listX}" y="${ly + 2}" width="10" height="10" rx="2" fill="${theme.fg}" fill-opacity="${op}"/>`);
       parts.push(p.text(p.truncate(`${a.ticker} · ${a.label}`, 2.4, 280), listX + 18, ly, { pitch: 2.4, fill: theme.fg }).svg);
-      const dots = 18, filled = Math.max(1, Math.round((a.weight / 100) * dots));
-      for (let k = 0; k < dots; k++) {
-        parts.push(`<circle cx="${listX + 315 + k * 9}" cy="${ly + 7}" r="2.4" fill="${k < filled ? theme.fg : theme.dim}"/>`);
-      }
+      parts.push(dotBar(theme, listX + 315, ly + 7, 18, Math.max(1, Math.round((a.weight / 100) * 18)), 9, 2.4));
       parts.push(p.text(`${a.weight.toFixed(1).replace(".0", "")}%`, W - pad, ly, { pitch: 2.4, fill: theme.muted, anchor: "end" }).svg);
     });
     y += Math.max(146, allocations.slice(0, 6).length * 24 + 16);
