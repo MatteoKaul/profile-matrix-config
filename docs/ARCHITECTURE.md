@@ -52,7 +52,7 @@ editor/ ── loads the same files + render.mjs in the browser, live preview,
 | `assets/src/` | Your source files: banner backgrounds (images, GIFs, videos), logos for people cards. |
 | `assets/gen/` | Generated SVGs. Deleted and rebuilt on every build. |
 | `data/` | Fetched data (created by the workflow): `github.json`, `feeds.json`, `live.json`, `portfolio.json`, `steam.json`, `avatars/`, `thumbs/`, `media/`. |
-| `editor/` | Web editor (static HTML/CSS/JS, no build step). Published to Pages only. |
+| `editor/` | Web editor (static HTML/CSS/JS, no build step). Published to Pages only. `files.js`: image shrinking and the ZIP writer. |
 | `template/` | Files only the template gets: `README.md` (usage), `.gitignore`, `.github/workflows/profile.yml` (daily / on-change: fetch, market, steam, build, commit) and `live.yml` (optional 10-minute Twitch check). |
 | `tools/export.mjs` | Builds the template (`template <dir>`) or the Pages site (`site <dir>`) into an empty folder. |
 | `tools/check.mjs` | Release checks: syntax, template build from defaults, all modules with sample data, site contents, optimized assets. |
@@ -98,6 +98,15 @@ editor page over the iframe, placed from the position of each rendered image
 Left: modules (drag to reorder, checkbox to show/hide, "+ Add" for a new one)
 and the theme. Middle: options of the selected item. Right: live preview,
 rendered with the same code as the real build.
+
+Files picked in the editor ("Add a background" for a banner, "Add a logo" for
+people cards) are scaled down (banner 2400 px, logos 256 px) and turned
+greyscale in the browser first, as the profile shows them in greyscale
+anyway; this keeps the SVGs that embed them small ("Keep original" skips it,
+GIFs, animated WebPs and videos are never touched). "Download ZIP" then saves
+`settings.txt` together with these files under `assets/src/`: unzip it and drop
+the contents on the repository's upload page. The status line above the
+preview shows how many images the profile has and their total size.
 
 The editor never writes anywhere. "Download settings.txt" saves the file;
 "Upload to my repo" opens the upload page of the repository typed next to it

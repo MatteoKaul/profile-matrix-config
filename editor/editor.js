@@ -9,6 +9,7 @@
 // and commit it (the "Edit on GitHub" button opens the file in GitHub's editor).
 // The preview uses scripts/render.mjs, the same code the workflow runs.
 import * as R from "../scripts/render.mjs";
+import { kb, shrinkImage, zip } from "./files.js";
 
 const $ = (sel) => document.querySelector(sel);
 const h = (tag, attrs = {}, ...children) => {
@@ -91,6 +92,7 @@ const EMPTY_DATA = {
 const state = {
   settings: {},        // flat settings.txt content, the single source of truth
   catalog: null, fonts: {}, images: {}, githubData: EMPTY_DATA,
+  uploads: {},         // files added in this browser: name in assets/src -> bytes (for the ZIP download)
   selected: "theme",   // "theme" or a module id
   iconFilter: "", iconCategory: "",
   // Ephemeral in-memory Euro/Dollar input buffer for Zero-Knowledge Portfolio conversion
@@ -431,7 +433,7 @@ function buildOptions() {
     h("p", { class: "help" }, typeDef.help),
     secretWarningBox(typeDef.secretWarning),
     typeDef.fields.map((f) => field(f, m.opt[f.key], (v) => set(`${m.id}.${f.key}`, v), m)),
-    m.type === "banner" ? imageUpload(m) : null,
+    m.type === "banner" ? imageUpload(m) : m.type === "people" ? logoUpload(m) : null,
     h("button", { class: "danger", onclick: () => confirm(`Delete module "${m.id}" and its options?`) && deleteModule(m.id) }, "Delete module"));
 }
 
@@ -630,26 +632,64 @@ function portfolioEditor(f, value, onChange, module) {
   );
 }
 
-function imageUpload(m) {
-  const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime",
+/**
+ * A file picked in the editor for assets/src: still images are scaled down and made
+ * greyscale first (unless "Keep original" is ticked), so the SVG that embeds them stays small.
+ * Returns the file name to use, or null after an error (shown in the status line).
+ */
+async function addSourceFile(f, maxW, keep) {
+  let name = f.name.replace(/[^\w.-]/g, "_").replace(/^[.-]+/, "") || "image";
+  let bytes = new Uint8Array(await f.arrayBuffer());
+  const status = $("#status");
+  try {
+    const small = keep ? null : await shrinkImage(bytes, f.type, { maxW });
+    if (small) {
+      const was = bytes.length;
+      name = name.replace(/\.[^.]+$/, "") + "." + small.ext;
+      bytes = small.bytes;
+      state.notice = `${name}: ${kb(was)} -> ${kb(bytes.length)} (${small.width} x ${small.height} px, greyscale)`;
+    } else state.notice = `${name}: ${kb(bytes.length)}`;
+    // videos are converted by build.mjs; the preview shows their first frame
+    setImage(R.mediaPath(name), R.isVideo(name) ? await videoFrame(f) : bytes);
+    state.uploads[name] = bytes;
+    return name;
+  } catch (err) {
+    status.className = "status error";
+    status.textContent = `${f.name}: ${err.message} (the workflow can still convert it)`;
+    return null;
+  }
+}
+
+/** Banner background or people logo: pick a file, it is used at once and goes into the ZIP. */
+function fileUpload(m, { label, accept, maxW, apply, help }) {
+  const keep = h("input", { type: "checkbox" });
+  const file = h("input", { type: "file", accept,
     onchange: async (e) => {
       const f = e.target.files[0];
-      if (!f) return;
-      const name = f.name.replace(/[^\w.-]/g, "_");
-      try { // videos are converted by build.mjs; the preview shows their first frame
-        setImage(R.mediaPath(name), R.isVideo(name) ? await videoFrame(f) : new Uint8Array(await f.arrayBuffer()));
-      } catch (err) {
-        $("#status").className = "status error";
-        $("#status").textContent = `${f.name}: ${err.message} (the workflow can still convert it)`;
-        return;
-      }
-      set(`${m.id}.image`, name);
-      renderOptions();
+      const name = f && await addSourceFile(f, maxW, keep.checked);
+      if (name) { apply(name); renderOptions(); }
     } });
-  return h("div", { class: "field" }, h("label", {}, "Try another background"), file,
-    h("div", { class: "help" }, "Preview only: to use it, add the file to assets/src/ in the repo. " +
-      "GIFs and animated WebPs play here; videos show their first frame (the workflow converts them)."));
+  return h("div", { class: "field" }, h("label", {}, label), file,
+    h("label", { class: "check" }, keep, " Keep original (no scaling, keep colours)"),
+    h("div", { class: "help" }, help));
 }
+
+const imageUpload = (m) => fileUpload(m, {
+  label: "Add a background", maxW: 2400, apply: (name) => set(`${m.id}.image`, name),
+  accept: "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime",
+  help: "Photos are scaled to 2400 px and turned greyscale here (the banner is greyscale anyway), so the banner SVG stays small. " +
+    "GIFs and animated WebPs play; videos show their first frame (the workflow converts them). " +
+    "\"Download ZIP\" then holds settings.txt and the file for assets/src/.",
+});
+
+const logoUpload = (m) => fileUpload(m, {
+  label: "Add a logo", maxW: 256, accept: "image/png,image/jpeg,image/webp,image/gif",
+  apply: (name) => {
+    const items = R.splitPeople(m.opt.items).map((e) => [e.name, e.role, e.url, e.image].join(" | "));
+    set(`${m.id}.items`, [...items, `${name.replace(/\.[^.]+$/, "")} | | | file:${name}`].join(", "));
+  },
+  help: "Adds an entry with file:<name> (rename it above). Scaled to 256 px, greyscale; \"Download ZIP\" holds it for assets/src/.",
+});
 
 /** First frame of a video file as PNG bytes. */
 async function videoFrame(file) {
@@ -1076,8 +1116,14 @@ async function renderPreview() {
       // external images (the visitor counter) cannot load here: a sample instead
       .replace(/src="https:\/\/[^"]*"/g, `src="${counter}"`);
     showPreview(html, previewBackground(c, light));
+    const bytes = Object.values(files).reduce((s, svg) => s + svg.length, 0);
     status.className = "status";
-    status.textContent = `${Object.keys(files).length} images · ${$("#dataSource").value === "sample" ? "sample data" : "GitHub data"}`;
+    status.textContent = [state.notice, `${Object.keys(files).length} images, ${kb(bytes)}`,
+      $("#dataSource").value === "sample" ? "sample data" : "GitHub data"].filter(Boolean).join(" · ");
+    state.notice = "";
+    const zipped = usedUploads(c);
+    $("#downloadZip").hidden = !zipped.length;
+    $("#downloadZip").title = `settings.txt and ${zipped.map(([n]) => `assets/src/${n}`).join(", ")}`;
   } catch (err) {
     status.className = "status error";
     status.textContent = err.message;
@@ -1087,6 +1133,15 @@ async function renderPreview() {
 // ---------------------------------------------------------------- output --
 
 const settingsText = () => R.writeSettings(state.settings, state.catalog);
+
+/** Files added in this browser that a module (shown or hidden) uses: [[name, bytes]]. */
+function usedUploads(c) {
+  const names = new Set(c.modules.flatMap((m) => m.type === "banner" ? [m.opt.image]
+    : m.type === "people" ? R.splitPeople(m.opt.items).map((e) => e.image).filter((x) => x.startsWith("file:")).map((x) => x.slice(5)) : []));
+  return Object.entries(state.uploads).filter(([name]) => names.has(name));
+}
+
+const save = (blob, name) => h("a", { href: URL.createObjectURL(blob), download: name }).click();
 
 // The profile repository the visitor uploads settings.txt to. Remembered in
 // this browser only (a convenience); on a profile's own Pages site it is that repo.
@@ -1129,10 +1184,12 @@ $("#secretsGuideBtn").onclick = () => $("#secretsDialog").showModal();
 $("#closeSecretsBtn").onclick = () => $("#secretsDialog").close();
 $("#secretsDialog").onclick = (e) => { if (e.target === $("#secretsDialog")) $("#secretsDialog").close(); };
 
-$("#download").onclick = () => {
-  const a = h("a", { href: URL.createObjectURL(new Blob([settingsText()], { type: "text/plain" })), download: "settings.txt" });
-  a.click();
-};
+$("#download").onclick = () => save(new Blob([settingsText()], { type: "text/plain" }), "settings.txt");
+// settings.txt plus the images added here, laid out like the repo: unzip and drop the contents on the upload page.
+$("#downloadZip").onclick = () => save(zip({
+  "settings.txt": settingsText(),
+  ...Object.fromEntries(usedUploads(cfg()).map(([name, bytes]) => [`assets/src/${name}`, bytes])),
+}), "profile-matrix.zip");
 $("#copy").onclick = async () => {
   await navigator.clipboard.writeText(settingsText());
   $("#copy").textContent = "Copied ✓";
