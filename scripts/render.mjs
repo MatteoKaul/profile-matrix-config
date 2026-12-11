@@ -77,7 +77,7 @@ function pickReleases(data, opt) {
  * Filter and sort Steam games according to preset (top5, top10, custom5, custom10)
  * and exclusion filter (by AppID or name, with automatic rank promotion).
  */
-export function pickSteamGames(steamData, opt) {
+function pickSteamGames(steamData, opt) {
   const games = Array.isArray(steamData?.games) ? steamData.games : [];
   const exclude = splitList(opt.exclude || "").map((s) => s.toLowerCase());
   const isExcluded = (g) => exclude.some((ex) => String(g.appid) === ex || g.name.toLowerCase() === ex || g.name.toLowerCase().includes(ex));
@@ -99,9 +99,9 @@ export function pickSteamGames(steamData, opt) {
 
 /**
  * Icons of an icons module grouped into categories: [[category, [keys]]], empty ones dropped.
- * Single-icon group handling (`opt.dissolve_single`):
- *   - "keep" (or legacy "off"): keep single-icon categories as their own group
- *   - "more" (or legacy "on"): dissolve single-icon categories and merge their icons into a combined "more" group
+ * Single-icon groups (`opt.dissolve_single`, already validated by resolve()):
+ *   - "keep": keep single-icon categories as their own group
+ *   - "more": merge the icons of single-icon categories into one "more" group
  *   - "hide": hide categories that contain only a single icon
  */
 export function iconGroups(opt, catalog) {
@@ -117,19 +117,10 @@ export function iconGroups(opt, catalog) {
   const raw = order.map((cat) => [cat, items.filter((k) => (move[k] || catalog.icons[k].category) === cat)])
     .filter(([cat, keys]) => keys.length && !hidden.has(cat));
 
-  const mode = opt.dissolve_single === "on" ? "more" : opt.dissolve_single === "off" ? "keep" : (opt.dissolve_single || "keep");
-  if (mode === "hide") {
-    return raw.filter(([, keys]) => keys.length > 1);
-  }
-  if (mode === "more" && raw.length >= 1) {
-    const multi = raw.filter(([, keys]) => keys.length > 1);
-    const singles = raw.filter(([, keys]) => keys.length === 1).flatMap(([, keys]) => keys);
-    if (singles.length) {
-      multi.push(["more", singles]);
-      return multi;
-    }
-  }
-  return raw;
+  const multi = raw.filter(([, keys]) => keys.length > 1);
+  if (opt.dissolve_single === "hide") return multi;
+  const singles = raw.filter(([, keys]) => keys.length === 1).flatMap(([, keys]) => keys);
+  return opt.dissolve_single === "more" && singles.length ? [...multi, ["more", singles]] : raw;
 }
 
 function pickFeed(data, opt) {
@@ -270,7 +261,7 @@ function renderPass(cfg, data, assets, { theme, light, prefix }) {
         const groups = iconGroups(o, catalog)
           .filter(([, keys]) => o.min_toggle !== "on" || keys.length >= o.min_icons);
         const titles = Object.fromEntries(splitPairs(o.titles));
-        const titleOf = (cat) => titles[cat] || catalog.categories[cat] || (cat === "more" || cat === "general" ? "MORE" : cat.toUpperCase());
+        const titleOf = (cat) => titles[cat] || catalog.categories[cat] || (cat === "more" ? "MORE" : cat.toUpperCase());
         const doubleSet = new Set(splitList(o.double_items || "").map((k) => k.toLowerCase()));
         const useManualDouble = o.double_mode === "manual" || o.double_mode === "both" || o.continuity === "granular";
         const useAutoDouble = o.double_mode === "auto" || o.double_mode === "both";
@@ -300,7 +291,6 @@ function renderPass(cfg, data, assets, { theme, light, prefix }) {
         let cat = ""; // category of the tiles being emitted (for the preview's hit map)
         const catBlocks = (list, kk) => list.flatMap(([catKey, keys]) => {
           cat = catKey;
-          if (o.dissolve_single === "on" && groups.length === 1 && catKey === "general") return [row(keys, kk)];
           return [headingBlock(m, titleOf(catKey), o.style === "compact", `cat-${catKey}`, catKey), row(keys, kk)];
         });
 

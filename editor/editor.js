@@ -747,7 +747,6 @@ function iconEditor(m) {
   const catOf = (k) => move[k] || catalog.icons[k].category;
 
   const saveItems = (list) => set(key("items"), list.join(", "));
-  const saveMove = () => set(key("move"), Object.entries(move).map(([k, c]) => `${k}=${c}`).join(", "));
   const saveTitles = () => set(key("titles"), Object.entries(titles).filter(([, t]) => t).map(([c, t]) => `${c}=${t}`).join(", "));
   const saveSpans = () => set(key("col_spans"), Object.entries(colSpans).filter(([, v]) => Number(v) > 1).map(([c, v]) => `${c}=${v}`).join(", "));
   const refresh = () => { renderOptions(); };

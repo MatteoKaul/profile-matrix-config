@@ -414,7 +414,7 @@ const RESERVED_IDS = ["tiles", "light"];
 const own = (obj, key) => (Object.hasOwn(obj, key) ? obj[key] : undefined);
 
 const TYPE_ALIASES = { about: "text", views: "counter" };
-export const DEFAULT_LAYOUT = ["banner", "about", "icons", "projects", "releases", "stats"];
+const DEFAULT_LAYOUT = ["banner", "about", "icons", "projects", "releases", "stats"];
 
 /**
  * Every repository secret the workflows read, for the editor's secrets guide.
@@ -549,7 +549,7 @@ export function resolve(settings) {
 }
 
 /** Opacity of the automatic outline: the font colour, slightly dimmed. */
-export const OUTLINE_AUTO_OPACITY = 0.6;
+const OUTLINE_AUTO_OPACITY = 0.6;
 
 /** The automatic outline as a solid colour on a background (for the editor's colour swatch). */
 export function outlineAutoHex(fg, bg) {

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseSettings, resolve } from "./settings.mjs";
 
-export const SETTINGS_FILES = ["settings.txt", "default.settings.txt"];
+const SETTINGS_FILES = ["settings.txt", "default.settings.txt"];
 
 /** {file, text} of the first settings file that exists in `root` (text "" if none). */
 export function readSettingsFile(root) {

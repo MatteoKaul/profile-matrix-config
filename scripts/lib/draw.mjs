@@ -124,7 +124,7 @@ function dotBar(theme, x, y, count, filled, step, r) {
 }
 
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-export const svgDoc = (w, h, body) =>
+const svgDoc = (w, h, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 
 // ------------------------------------------------------------- surfaces --
@@ -139,21 +139,21 @@ export const svgDoc = (w, h, body) =>
 //     below R/3 (and 0 when R = 0); a radius is at most half the short side.
 
 /** Stroke attributes for theme.edge (width in drawing units). */
-export const edge = (theme, width = theme.edge.width) =>
+const edge = (theme, width = theme.edge.width) =>
   `stroke="${theme.edge.color}"${theme.edge.opacity < 1 ? ` stroke-opacity="${theme.edge.opacity}"` : ""}${width !== 1 ? ` stroke-width="${n(width)}"` : ""}`;
 
 /** Outer corner radius of a w x h surface shown at k px per unit. */
 const radiusFor = (theme, w, h, k = 1) => Math.max(0, Math.min(theme.radius / k, w / 2, h / 2));
 
 /** Radius for a shape sitting `gap` units inside a surface (rule 3), in drawing units. */
-export const innerRadius = (theme, gap, k = 1) =>
+const innerRadius = (theme, gap, k = 1) =>
   theme.radius <= 0 ? 0 : n(Math.max(theme.radius - gap * k, theme.radius / 3) / k);
 
 /**
  * Background and/or outline of a w x h surface at (0, 0), shown at k px per unit.
  * fill: theme.fill unless given; withEdge: draw the outline (inside, rule 2).
  */
-export function surface(theme, w, h, { k = 1, withEdge = true, fill = theme.fill } = {}) {
+function surface(theme, w, h, { k = 1, withEdge = true, fill = theme.fill } = {}) {
   const r = radiusFor(theme, w, h, k), sw = theme.edge.width / k;
   const bg = fill && fill !== "none" ? `<rect width="${n(w)}" height="${n(h)}" rx="${n(r)}" fill="${fill}"/>` : "";
   if (!withEdge) return bg;
@@ -246,7 +246,7 @@ const TILE_W = 168, TILE_H = 132, TILE_GAP = 6;
  *   badge  48 high, logo left, label right; width follows the label (or 2x min width)
  * Returns {w, h, body}; body is SVG without the <svg> wrapper.
  */
-export function tileParts(p, theme, icon, style = "below", doubleWidth = false, k = 1) {
+function tileParts(p, theme, icon, style = "below", doubleWidth = false, k = 1) {
   const logo = (size, cx, cy) => { // logos are 24x24 markup; wordmarks get a larger "scale"
     const s = size * (icon.scale || 1);
     return `<g transform="translate(${n(cx - s / 2)} ${n(cy - s / 2)}) scale(${(s / 24).toFixed(3)})" ` +
@@ -919,7 +919,7 @@ export function steamCard(p, theme, games, opt) {
 /**
  * Filter portfolio history by timeframe (ytd, 1w, 1m, 1y, custom).
  */
-export function filterPortfolioHistory(history, period, customDays = 90) {
+function filterPortfolioHistory(history, period, customDays = 90) {
   if (!Array.isArray(history) || !history.length) return [];
   const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date));
   const lastDate = sorted[sorted.length - 1].date;
@@ -946,7 +946,6 @@ export function filterPortfolioHistory(history, period, customDays = 90) {
  */
 export function portfolioCard(p, theme, allocations, history, opt) {
   const W = CARD_W, pad = 24, parts = [];
-  const shades = [theme.fg, theme.muted, theme.faint, theme.dim];
   const opacities = [1, 0.78, 0.58, 0.42, 0.3, 0.22];
 
   // Top section: Allocation visualization (left + legend)
