@@ -24,6 +24,7 @@ const path = (p) => join(ROOT, p);
 const read = (p) => readFileSync(path(p), "utf8");
 const readJson = (p, fallback) => (existsSync(path(p)) ? JSON.parse(read(p)) : fallback);
 const args = process.argv.slice(2);
+const kb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 
 
 // What the repo looks like before the first fetch: no data, everything zero.
@@ -55,6 +56,11 @@ for (const p of neededImages(cfg, data)) {
   if (!existsSync(path(p))) continue; // render() reports what is missing
   const bytes = readFileSync(path(p));
   images[p] = { ...imageSize(bytes), base64: bytes.toString("base64") };
+  // still images are embedded as they are; animations (gif, webp from videos) cannot be shrunk without losing frames
+  if (p.startsWith("assets/src/") && /\.(png|jpe?g)$/i.test(p) && bytes.length > 1e6) {
+    console.warn(`warning: ${p} is ${kb(bytes.length)} and is embedded into the SVG as it is; ` +
+      "add it in the editor (\"Add a background\" / \"Add a logo\") to get a small greyscale copy");
+  }
 }
 
 const { files, readme } = render(cfg, data, { fonts, catalog, images });
@@ -68,9 +74,11 @@ for (const [p, content] of Object.entries(files)) {
 writeFileSync(path("README.md"), readme);
 if (args.includes("--write-settings")) writeFileSync(path("settings.txt"), writeSettings(settings, catalog));
 
-const big = Object.entries(files).filter(([, c]) => c.length > 5e6).map(([p]) => p);
+const sizes = Object.entries(files).map(([p, c]) => [p.slice("assets/gen/".length), Buffer.byteLength(c)]).sort((a, b) => b[1] - a[1]);
+const big = sizes.filter(([, s]) => s > 5e6).map(([p]) => p);
 if (big.length) console.warn(`warning: over 5 MB, GitHub may load these slowly: ${big.join(", ")} (lower fps / length)`);
-console.log(`built README.md and ${Object.keys(files).length} images (${cfg.layout.map((m) => m.id).join(", ")})`);
+console.log(`built README.md and ${sizes.length} images, ${kb(sizes.reduce((a, [, s]) => a + s, 0))}` +
+  `${sizes.length ? ` (largest: ${sizes[0][0]} ${kb(sizes[0][1])})` : ""} (${cfg.layout.map((m) => m.id).join(", ")})`);
 
 /**
  * assets/src/<video> -> data/media/<video>.webp (greyscale, 960 px wide,
