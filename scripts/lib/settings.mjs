@@ -57,6 +57,12 @@ export const THEME_FIELDS = [
     help: "Rounding of cards and bars in px" },
   { key: "text_font", label: "Text font", type: "text", default: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     help: "Font for longer text (project descriptions); must be installed on the viewer's system" },
+  { key: "username", label: "GitHub user", type: "login", default: "auto",
+    help: "Whose public GitHub data the workflow reads (stats, projects, followers, ...).\n" +
+      "auto = the owner of this repository; a login for an organisation-owned profile repo or to try someone else's data" },
+  { key: "display_name", label: "Display name", type: "text", default: "auto",
+    help: "What {name} stands for in titles and texts, e.g. banner.title = HI I AM {name}. auto = the name of the GitHub profile\n" +
+      "(the login until data was fetched). {login} is the GitHub login. In the banner, letters the font lacks are left out" },
 ];
 
 const SIZE = { min: 60, max: 140, step: 2 };
@@ -594,6 +600,8 @@ function convert(field, value, name) {
     }
     case "toggle":
       return value === "on" || value === "off" ? value : fail("use on or off");
+    case "login": // a GitHub login (fetch.mjs puts it into an API query), or auto
+      return value === "auto" || /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(value) ? value : fail("use auto or a GitHub login");
     case "name": // a plain file name without extension, e.g. a font in fonts/
       return /^[\w-]+$/.test(value) ? value : fail("use a plain name (letters, digits, - and _)");
     case "file": // a plain file name inside assets/src, no paths

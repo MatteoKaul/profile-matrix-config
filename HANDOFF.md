@@ -46,6 +46,5 @@ look (also for other projects): [docs/design-essence.txt](docs/design-essence.tx
 - [ ] Preview controls only tested in Chromium (HTML5 drag and drop inside a
       sandboxed iframe layer); owner checks Safari. ChatGPT and Grok icons are
       neutral stand-ins (not in Simple Icons).
-- [ ] Module 4: `username` / `display_name` override (`auto` = repo owner).
 - [ ] Module 6: issue forms, PR template, CODEOWNERS, CONTRIBUTING, SECURITY,
       plus ruleset "Require review from Code Owners" on `main`.

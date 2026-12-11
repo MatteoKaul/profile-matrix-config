@@ -323,6 +323,17 @@ To add an icon: add an entry to `scripts/icons.json` with a 24×24 SVG
 line (`tools/check.mjs` fails until it ran). Logos from
 [Simple Icons](https://simpleicons.org) (CC0) fit directly.
 
+## Whose profile: username and display name
+
+`theme.username` (default `auto` = the owner of the repository) is the GitHub
+login whose public data `fetch.mjs` reads: stats, projects, followers,
+contributions. Set it for a profile repository owned by an organisation, or
+to try someone else's data. `theme.display_name` (default `auto` = the name
+of that GitHub profile, the login until data was fetched) is what `{name}`
+stands for; `{login}` is the login. Both work in every module title, in the
+banner title and ticker, and in text modules (`banner.title = HI I AM {name}`).
+In the banner, letters the font cannot draw are left out of the name.
+
 ## Theme and fonts
 
 `theme.*` sets colours, dot shape (`circle`, `square`, `rounded`), dot size,

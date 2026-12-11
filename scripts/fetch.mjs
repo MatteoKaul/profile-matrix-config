@@ -30,6 +30,8 @@ if (!GITHUB_TOKEN || !GH_USER) throw new Error("set GITHUB_TOKEN and GH_USER");
 // The profile repo (owner/name); the workflow sets GITHUB_REPOSITORY.
 const REPO = process.env.GITHUB_REPOSITORY || `${GH_USER}/${GH_USER}`;
 const cfg = loadConfig(ROOT);
+// Whose data: theme.username, or the repository owner (guestbook approvals stay with the owner).
+const LOGIN = cfg.theme.username === "auto" ? GH_USER : cfg.theme.username;
 const modules = (type) => cfg.modules.filter((m) => m.type === type); // shown and hidden ones
 const readJson = (p, fallback) => (existsSync(path(p)) ? JSON.parse(readFileSync(path(p), "utf8")) : fallback);
 const UA = { "User-Agent": "profile-readme (github.com/" + REPO + ")" };
@@ -44,7 +46,7 @@ const REPO_FIELDS = "description url isFork stargazerCount pushedAt primaryLangu
 // Only "core" is required; a failed optional part logs a warning and keeps the
 // value from the last good run (data/github.json).
 const PARTS = {
-  core: `followers { totalCount }
+  core: `name followers { totalCount }
     repositories(first: 100, ownerAffiliations: OWNER, privacy: PUBLIC, orderBy: {field: PUSHED_AT, direction: DESC}) {
       nodes { name ${REPO_FIELDS}
         languages(first: 10, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name } } }
@@ -77,7 +79,7 @@ const prev = readJson("data/github.json", {});
 const u = {}, failed = [];
 for (const [name, fields] of Object.entries(PARTS)) {
   try {
-    Object.assign(u, (await graphql(`query($login: String!) { user(login: $login) { ${fields} } }`, { login: GH_USER })).user);
+    Object.assign(u, (await graphql(`query($login: String!) { user(login: $login) { ${fields} } }`, { login: LOGIN })).user);
   } catch (err) {
     if (name === "core") throw err; // handled by optionalStep: warning, old data kept, build goes on
     failed.push(name);
@@ -91,7 +93,8 @@ const repoCard = (r) => ({ name: r.nameWithOwner, description: r.description, ur
 
 // Reduced to what render.mjs uses; the format matches SAMPLE_DATA there.
 const data = {
-  login: GH_USER,
+  login: LOGIN,
+  name: u.name || "",
   repo: REPO,
   fetchedAt: new Date().toISOString(),
   followers: u.followers.totalCount,

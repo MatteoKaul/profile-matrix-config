@@ -213,6 +213,9 @@ function renderPass(cfg, data, assets, { theme, light, prefix }) {
   const { catalog, images = {} } = assets;
   const fontOf = (name) => assets.fonts?.[name] ?? fail(`font "${name}": fonts/${name}.json not found`);
   const p = painter(theme, fontOf(cfg.theme.font));
+  // {name} / {login} in titles and texts; keep(value) may drop characters a font cannot draw
+  const names = { login: data.login || "", name: cfg.theme.display_name !== "auto" ? cfg.theme.display_name : data.name || data.login || "" };
+  const fillNames = (str, keep = (v) => v) => String(str).replace(/\{(name|login)\}/g, (_, k) => keep(names[k]));
   const files = {}, blocks = [];
   const put = (path, svg) => { files[`assets/gen/${prefix}${path}`] = svg; return `assets/gen/${path}`; };
   // Optional: assets.hits collects where icons / banner sit in each image, in README order, for the
@@ -223,6 +226,7 @@ function renderPass(cfg, data, assets, { theme, light, prefix }) {
   // Wrapped in <p> so GitHub adds the usual paragraph spacing below images.
   const para = (html) => `<p>${html}</p>`;
   const headingBlock = (m, title, small = false, key = "heading", cat = null) => {
+    title = fillNames(title);
     if (!title) return "";
     const src = put(`${m.id}/${key}.svg`, heading(p, theme, title, small));
     if (cat) record({ src, module: m.id, w: CARD_W, h: 0, hits: [{ type: "head", cat, x: 0, y: 0, w: CARD_W, h: 0 }] }); // h 0 = whole image
@@ -248,14 +252,17 @@ function renderPass(cfg, data, assets, { theme, light, prefix }) {
         const adapt = light && o.light === "adapt";
         const t = adapt ? theme : cfg.theme;
         const bStyle = o.style && o.style !== "theme" ? o.style : t.style;
-        const svg = bannerSvg(painter(t, fontOf(o.font === "theme" ? cfg.theme.font : o.font), bStyle), t, o, image, adapt);
+        const bp = painter(t, fontOf(o.font === "theme" ? cfg.theme.font : o.font), bStyle);
+        const drawable = (v) => [...v.toUpperCase()].filter((c) => c === " " || bp.large.glyphs[c]).join("");
+        const title = fillNames(o.title, drawable).replace(/\s+/g, " ").trim();
+        const svg = bannerSvg(bp, t, { ...o, title, ticker: fillNames(o.ticker) }, image, adapt);
         const bannerSrc = put(`${m.id}/banner.svg`, svg);
         if (image) record({ src: bannerSrc, module: m.id, w: 1600, h: 420, hits: [], banner: { iw: image.width, ih: image.height } }); // the preview pans and zooms it
-        blocks.push(`<p align="center">\n  ${img(bannerSrc, o.title || "Banner", 'width="100%"')}\n</p>`);
+        blocks.push(`<p align="center">\n  ${img(bannerSrc, title || "Banner", 'width="100%"')}\n</p>`);
         break;
       }
       case "text":
-        blocks.push(join(headingBlock(m, o.title), o.text.split("\n").join("  \n")));
+        blocks.push(join(headingBlock(m, o.title), fillNames(o.text, esc).split("\n").join("  \n")));
         break;
       case "icons": {
         const groups = iconGroups(o, catalog)
@@ -544,7 +551,7 @@ export const SAMPLE_DATA = (() => {
   });
 
   return {
-    login: "sample", repo: "sample/sample", followers: 48, commits: 1280,
+    login: "sample", name: "Lorem Ipsum", repo: "sample/sample", followers: 48, commits: 1280,
     recentFollowers: [
       { login: "octocat" }, { login: "monalisa" }, { login: "hubot" },
       { login: "ada-lovelace" }, { login: "grace-hopper" }, { login: "ken-thompson" },
