@@ -48,7 +48,7 @@ editor/ ── loads the same files + render.mjs in the browser, live preview,
 | `scripts/steam.mjs` | Node entry: Steam playtime + daily snapshots → `data/steam.json` (with `STEAM_API_KEY`). |
 | `scripts/lib/sources.mjs` | Parsers and pure state engines (RSS/Atom, gists, guestbook, Twitch, Portfolio TWR chain-linking, Steam snapshot deltas). |
 | `scripts/icons.json` | Icon catalog: `categories` (key → heading) and `icons` (key → label, category, SVG markup of the logo in a 24×24 box, optional `scale`). |
-| `fonts/*.json` | Font families (`led`, `micro`, `inter`, `roboto`, `jetbrains`, `sans`): each contains `small` and `large` LED dot-matrix glyph grids (`"1"` = dot) plus `vector` contour paths for solid `standard` style rendering. | Parts can be borrowed from another font (`"large": "led.small"`).
+| `fonts/*.json` | Font families (`led`, `micro`, `inter`, `roboto`, `jetbrains`, `sans`): each contains `small` and `large` LED dot-matrix glyph grids (`"1"` = dot) plus `vector` contour paths for solid `standard` style rendering. Parts can be borrowed from another font (`"large": "led.small"`). |
 | `assets/src/` | Your source files: banner backgrounds (images, GIFs, videos), logos for people cards. |
 | `assets/gen/` | Generated SVGs. Deleted and rebuilt on every build. |
 | `data/` | Fetched data (created by the workflow): `github.json`, `feeds.json`, `live.json`, `portfolio.json`, `steam.json`, `avatars/`, `thumbs/`, `media/`. |
