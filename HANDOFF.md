@@ -46,5 +46,6 @@ look (also for other projects): [docs/design-essence.txt](docs/design-essence.tx
 - [ ] Preview controls only tested in Chromium (HTML5 drag and drop inside a
       sandboxed iframe layer); owner checks Safari. ChatGPT and Grok icons are
       neutral stand-ins (not in Simple Icons).
-- [ ] Module 6: issue forms, PR template, CODEOWNERS, CONTRIBUTING, SECURITY,
-      plus ruleset "Require review from Code Owners" on `main`.
+- [ ] Owner, in the repository settings: ruleset on `main` with "Require
+      review from Code Owners" (CODEOWNERS exists), and enable private
+      vulnerability reporting (SECURITY.md links to it).

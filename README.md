@@ -19,6 +19,7 @@ template/                files only the template gets (README, workflows)
 default.settings.txt     neutral example, used until a settings.txt exists
 tools/export.mjs         builds the template or the Pages site
 tools/check.mjs          checks run before every release
+tools/assets.mjs         keeps icons.json and fonts/ compact (run after adding one)
 tools/counter/           optional self-hosted visitor counter
 .github/workflows/release.yml   version, Pages, push to profile-matrix
 ```
@@ -37,7 +38,8 @@ node tools/export.mjs template /tmp/pm && cd /tmp/pm && node scripts/build.mjs -
 ```
 
 Node 18+ only, no dependencies. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-status and open points: [HANDOFF.md](HANDOFF.md).
+status and open points: [HANDOFF.md](HANDOFF.md), how to contribute:
+[CONTRIBUTING.md](CONTRIBUTING.md), reporting vulnerabilities: [SECURITY.md](SECURITY.md).
 
 ---
 

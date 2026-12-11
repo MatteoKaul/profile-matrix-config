@@ -1,0 +1,22 @@
+name: Icon request
+description: A logo that is missing from scripts/icons.json.
+labels: [icon]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name and website
+      placeholder: Zig, https://ziglang.org
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source of a free logo
+      description: Simple Icons (CC0) fits directly; otherwise a link and its licence.
+      placeholder: https://simpleicons.org/?q=zig
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options: [languages, markup, frameworks, data, build, os, desktop, homelab, devops, git, network, services, databases, cloud, editors, terminals, security, ai, gamedev, hardware, apps, social, funding, business, not sure]

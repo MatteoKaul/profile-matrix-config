@@ -1,0 +1,16 @@
+name: Feature request
+description: A new module, option or editor feature.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to show or do?
+      description: Describe the result on the profile or in the editor, not only the setting.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: Ideas how it could work
+      description: Settings, data source (does it need an API key?), a sketch or screenshot.

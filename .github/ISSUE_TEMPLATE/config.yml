@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security issue
+    url: https://github.com/MatteoKaul/profile-matrix-config/security/advisories/new
+    about: Report vulnerabilities privately, not as an issue.
+  - name: Editor
+    url: https://matteokaul.github.io/profile-matrix-config/
+    about: Design a profile and download its settings.txt.
