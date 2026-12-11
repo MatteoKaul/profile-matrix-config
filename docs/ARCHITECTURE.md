@@ -356,7 +356,12 @@ source images change on `main`. It fetches data (Twitch, market and Steam
 steps only do something with their secrets), installs ffmpeg only if
 `assets/src` has videos, builds, and commits `README.md`, `assets/gen/` and
 `data/` if they changed. `live.yml` is the optional frequent Twitch check.
-Both share one concurrency group and never push at once. Both skip
+`update.yml` (manual, optional weekly schedule) replaces `scripts/`, `fonts/`,
+`tools/counter/`, `default.settings.txt` and `VERSION` with a release of
+`profile-matrix` (latest tag or the one entered), commits and starts
+`profile.yml` (a push with the workflow token starts no workflow, a dispatch
+does). Workflow files cannot be written with that token: it warns about the
+ones that differ. All three share one concurrency group and never push at once. All skip
 themselves in `MatteoKaul/profile-matrix`, so the template keeps its README.
 
 **This repository** (`release.yml`): on every push to `main`, and only in

@@ -47,8 +47,18 @@ The editor has a step-by-step guide (**Secrets guide**, top bar).
 | `scripts/`, `fonts/` | the generator |
 | `.github/workflows/profile.yml` | daily build: fetch data, render, commit |
 | `.github/workflows/live.yml` | optional 10-minute Twitch check (off by default) |
+| `.github/workflows/update.yml` | updates the generator to a new release when you start it (see below) |
 | `tools/counter/` | optional self-hosted visitor counter |
 | `assets/gen/`, `data/` | written by the workflow, do not edit |
+
+## Updates
+
+Your copy does not change by itself. To get a newer generator: **Actions** ->
+**Update generator** -> **Run workflow**. It replaces `scripts/`, `fonts/`,
+`tools/counter/` and `default.settings.txt` with the latest release (or the
+tag you enter), commits, and rebuilds your profile. Your `settings.txt`,
+`assets/src/` and `data/` stay as they are. To update weekly, remove the `#`
+in front of the schedule lines in `.github/workflows/update.yml`.
 
 Generator version: see `VERSION`. Source and issues:
 [MatteoKaul/profile-matrix-config](https://github.com/MatteoKaul/profile-matrix-config).

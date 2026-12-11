@@ -40,7 +40,9 @@ look (also for other projects): [docs/design-essence.txt](docs/design-essence.tx
 - [ ] Portfolio index applies the weights every day (daily rebalanced). Decide
       whether to let weights drift with prices between settings changes
       (closer to a real buy-and-hold depot).
-- [ ] Template copies do not update themselves (sync workflow or versioned action).
+- [ ] `update.yml` (template copies pull a release) is only dry-run tested
+      locally; first real run once a release containing it is out. Copies made
+      before that release need the file by hand.
 - [ ] Preview controls only tested in Chromium (HTML5 drag and drop inside a
       sandboxed iframe layer); owner checks Safari. ChatGPT and Grok icons are
       neutral stand-ins (not in Simple Icons).

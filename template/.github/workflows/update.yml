@@ -1,0 +1,87 @@
+# Updates the generator in this repository (scripts/, fonts/, tools/counter/,
+# default.settings.txt, VERSION) to a release of MatteoKaul/profile-matrix,
+# then starts "Update profile" so the README is rebuilt with it.
+# settings.txt, assets/src/ and data/ are never touched.
+#
+# Runs only when you start it: Actions -> "Update generator" -> "Run workflow"
+# (version: "latest" or a tag such as v1.4.0; the release notes are at
+# https://github.com/MatteoKaul/profile-matrix-config/releases).
+# For weekly updates, remove the "#" in front of the two schedule lines below.
+#
+# Workflow files cannot be changed by a workflow token. If a release changes
+# them, this run says which ones; copy them from the release by hand.
+name: Update generator
+
+on:
+  # schedule:
+  #   - cron: "41 4 * * 1" # Mondays, 04:41 UTC
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag, or latest"
+        default: latest
+
+permissions:
+  contents: write # commit the new generator
+  actions: write  # start "Update profile" afterwards
+
+concurrency:
+  group: update-profile
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository != 'MatteoKaul/profile-matrix'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # the token is only handed to the push step
+
+      - name: Pick the release
+        id: pick
+        env:
+          WANTED: ${{ inputs.version || 'latest' }}
+        run: |
+          upstream=https://github.com/MatteoKaul/profile-matrix.git
+          if [ "$WANTED" = latest ]; then
+            tag=$(git ls-remote --tags --refs "$upstream" 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          else
+            tag="$WANTED"
+          fi
+          echo "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::not a release tag: $tag"; exit 1; }
+          current="v$(cat VERSION 2>/dev/null || echo none)"
+          echo "current $current, release $tag"
+          if [ "$current" = "$tag" ]; then echo "Already on $tag."; exit 0; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Replace the generator
+        if: steps.pick.outputs.tag
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          git clone -q --depth 1 --branch "$TAG" https://github.com/MatteoKaul/profile-matrix.git "$RUNNER_TEMP/up"
+          rm -rf scripts fonts
+          cp -r "$RUNNER_TEMP/up/scripts" "$RUNNER_TEMP/up/fonts" "$RUNNER_TEMP/up/default.settings.txt" "$RUNNER_TEMP/up/VERSION" .
+          mkdir -p tools/counter && cp -r "$RUNNER_TEMP/up/tools/counter/." tools/counter/
+          # Workflows need a person: list the ones that differ.
+          for f in "$RUNNER_TEMP"/up/.github/workflows/*.yml; do
+            name=".github/workflows/$(basename "$f")"
+            cmp -s "$f" "$name" || echo "::warning::$name differs in $TAG: copy it by hand from https://github.com/MatteoKaul/profile-matrix/blob/$TAG/$name"
+          done
+          git status --short
+
+      - name: Commit and rebuild
+        if: steps.pick.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A scripts fonts tools/counter default.settings.txt VERSION
+          git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
+          git commit -qm "Update generator to $TAG"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:"$GITHUB_REF_NAME"
+          # A push with this token starts no workflow; a dispatch does.
+          gh workflow run profile.yml --ref "$GITHUB_REF_NAME"
