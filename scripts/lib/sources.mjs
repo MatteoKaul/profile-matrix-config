@@ -29,6 +29,12 @@ const tag = (xml, name) => {
 const attr = (xml, name, a) => { const m = xml.match(new RegExp(`<${name}\\s[^>]*?${a}="([^"]*)"`, "i")); return m ? decode(m[1]) : ""; };
 
 /**
+ * YouTube feeds point to hqdefault.jpg (480x360, 4:3 with black bars); the cards show
+ * 160x90, so mqdefault.jpg (320x180, 16:9, about half the bytes) fits exactly.
+ */
+const smallThumb = (url) => url.replace(/^(https:\/\/i\d?\.ytimg\.com\/vi\/[\w-]+\/)hqdefault\.jpg$/, "$1mqdefault.jpg");
+
+/**
  * RSS 2.0 or Atom (incl. YouTube) -> [{title, url, date, thumb, source}].
  * thumb is the image URL here; fetch.mjs downloads it and puts the local path in.
  */
@@ -40,7 +46,7 @@ export function parseFeed(xml, label) {
     const date = new Date(tag(b, atom ? "published" : "pubDate") || tag(b, "updated") || tag(b, "dc:date"));
     const thumb = attr(b, "media:thumbnail", "url") || attr(b, 'media:content[^>]*medium="image"', "url") ||
       attr(b, 'enclosure[^>]*type="image/[^"]*"', "url") || (b.match(/<img[^>]+src="(https:[^"]+)"/i) || [])[1] || "";
-    return { title: tag(b, "title"), url, date: isNaN(date) ? "" : date.toISOString().slice(0, 10), thumb, source: label };
+    return { title: tag(b, "title"), url, date: isNaN(date) ? "" : date.toISOString().slice(0, 10), thumb: smallThumb(thumb), source: label };
   }).filter((i) => i.title && /^https?:\/\//i.test(i.url));
 }
 
