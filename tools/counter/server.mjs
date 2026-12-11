@@ -17,7 +17,7 @@ import { createServer } from "node:http";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSettings, renderCounter, resolve } from "../../scripts/render.mjs";
+import { loadFont, parseSettings, renderCounter, resolve } from "../../scripts/render.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const PORT = Number(process.env.PORT) || 8080;
@@ -26,7 +26,7 @@ const LABEL = (process.env.COUNTER_LABEL || "VISITORS").toUpperCase();
 if (!/^[A-Z0-9 ]{1,24}$/.test(LABEL)) throw new Error("COUNTER_LABEL: letters, digits and spaces, up to 24");
 
 const cfg = resolve(parseSettings(readFileSync(join(ROOT, "settings.txt"), "utf8")));
-const font = JSON.parse(readFileSync(join(ROOT, `fonts/${cfg.theme.font}.json`), "utf8"));
+const font = await loadFont(cfg.theme.font, (name) => JSON.parse(readFileSync(join(ROOT, `fonts/${name}.json`), "utf8")));
 let count = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf8")).count || 0 : 0;
 
 function save() { // write to a temp file first, so a crash never leaves a broken file

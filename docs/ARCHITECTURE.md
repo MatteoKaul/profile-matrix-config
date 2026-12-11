@@ -48,14 +48,15 @@ editor/ ── loads the same files + render.mjs in the browser, live preview,
 | `scripts/steam.mjs` | Node entry: Steam playtime + daily snapshots → `data/steam.json` (with `STEAM_API_KEY`). |
 | `scripts/lib/sources.mjs` | Parsers and pure state engines (RSS/Atom, gists, guestbook, Twitch, Portfolio TWR chain-linking, Steam snapshot deltas). |
 | `scripts/icons.json` | Icon catalog: `categories` (key → heading) and `icons` (key → label, category, SVG markup of the logo in a 24×24 box, optional `scale`). |
-| `fonts/*.json` | Font families (`led`, `micro`, `inter`, `roboto`, `jetbrains`, `sans`): each contains `small` and `large` LED dot-matrix glyph grids (`"1"` = dot) plus `vector` contour paths for solid `standard` style rendering. |
+| `fonts/*.json` | Font families (`led`, `micro`, `inter`, `roboto`, `jetbrains`, `sans`): each contains `small` and `large` LED dot-matrix glyph grids (`"1"` = dot) plus `vector` contour paths for solid `standard` style rendering. | Parts can be borrowed from another font (`"large": "led.small"`).
 | `assets/src/` | Your source files: banner backgrounds (images, GIFs, videos), logos for people cards. |
 | `assets/gen/` | Generated SVGs. Deleted and rebuilt on every build. |
 | `data/` | Fetched data (created by the workflow): `github.json`, `feeds.json`, `live.json`, `portfolio.json`, `steam.json`, `avatars/`, `thumbs/`, `media/`. |
 | `editor/` | Web editor (static HTML/CSS/JS, no build step). Published to Pages only. |
 | `template/` | Files only the template gets: `README.md` (usage), `.gitignore`, `.github/workflows/profile.yml` (daily / on-change: fetch, market, steam, build, commit) and `live.yml` (optional 10-minute Twitch check). |
 | `tools/export.mjs` | Builds the template (`template <dir>`) or the Pages site (`site <dir>`) into an empty folder. |
-| `tools/check.mjs` | Release checks: syntax, template build from defaults, all modules with sample data, site contents. |
+| `tools/check.mjs` | Release checks: syntax, template build from defaults, all modules with sample data, site contents, optimized assets. |
+| `tools/assets.mjs` | Rewrites `scripts/icons.json` and `fonts/*.json` in their compact form (short paths, one icon / glyph per line); `--check` only reports. |
 | `.github/workflows/release.yml` | On push to `main` (this repo only): version from Conventional Commits, Pages deploy, push to `profile-matrix`, tag and release. |
 | `tools/counter/server.mjs` | Self-hosted visitor counter (see below). |
 | `HANDOFF.md` | Current status and open points. |
@@ -308,7 +309,9 @@ Layout options:
   shields.io badges).
 
 To add an icon: add an entry to `scripts/icons.json` with a 24×24 SVG
-(`<path d="..."/>`, filled with the current colour). Logos from
+(`<path d="..."/>`, filled with the current colour), then run
+`node tools/assets.mjs`: it rounds the paths to 0.01 and writes one icon per
+line (`tools/check.mjs` fails until it ran). Logos from
 [Simple Icons](https://simpleicons.org) (CC0) fit directly.
 
 ## Theme and fonts
@@ -329,8 +332,12 @@ new look is a few settings, not code.
   layouts fit with every font.
 
 A font is a JSON file in `fonts/` with a `small` (used for all text) and an
-optional `large` grid set (banner). Copy `led.json`, change the grids and set
-`theme.font = <file name without .json>`.
+optional `large` grid set (banner), plus `vector` letterforms for
+`theme.style = standard`. Instead of data, a part may name another font's part:
+`"large": "led"` (led's `large`) or `"large": "led.small"`; shared glyphs then
+exist only once (`loadFont` in render.mjs fills them in). Copy `led.json`,
+change the grids, set `theme.font = <file name without .json>` and run
+`node tools/assets.mjs` (one glyph per line, short paths).
 
 ## Workflows
 

@@ -3,6 +3,7 @@
 //   2. the exported template builds README.md from default.settings.txt
 //   3. the same with sample data for every module type (all modules shown)
 //   4. the site export contains what the editor loads
+//   5. icons.json and fonts/*.json are optimized (tools/assets.mjs)
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +23,7 @@ const files = (dir) => readdirSync(dir).flatMap((f) => {
 });
 
 for (const f of ["scripts", "editor", "tools"].flatMap((d) => files(join(ROOT, d)))) run(["--check", f]);
+run(["tools/assets.mjs", "--check"]);
 
 const tmp = mkdtempSync(join(tmpdir(), "pm-check-"));
 try {

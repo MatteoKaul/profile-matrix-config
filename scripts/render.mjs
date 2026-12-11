@@ -163,6 +163,27 @@ export function neededImages(cfg, data) {
 export const mediaPath = (file) => (isVideo(file) ? `data/media/${file}.webp` : `assets/src/${file}`);
 const THUMB = /^data\/thumbs\/[0-9a-f]{12}$/;
 
+/**
+ * A font from fonts/<name>.json, with borrowed parts filled in. A part (small,
+ * large, vector) may name another font's part instead of holding the data:
+ * "large": "led" (led's large) or "led.small", so shared glyphs exist once.
+ *   read(name)  the parsed fonts/<name>.json, or a promise of it
+ */
+export async function loadFont(name, read) {
+  const font = { ...(await read(name)) };
+  for (const part of ["small", "large", "vector"]) {
+    // follow the chain of one part (fonts may borrow from each other, parts may not loop)
+    const seen = [`${name}.${part}`];
+    for (let ref = font[part]; typeof ref === "string"; ref = font[part]) {
+      const [from, fromPart = part] = ref.split(".");
+      if (seen.includes(`${from}.${fromPart}`)) fail(`fonts: ${[...seen, ref].join(" -> ")} refers to itself`);
+      seen.push(`${from}.${fromPart}`);
+      font[part] = (await read(from))?.[fromPart] ?? fail(`fonts/${name}.json: ${part} = "${ref}" not found`);
+    }
+  }
+  return font;
+}
+
 /** Font names the config uses (theme font, banner fonts). */
 export const neededFonts = (cfg) => [...new Set([cfg.theme.font,
   ...cfg.layout.filter((m) => m.type === "banner" && m.opt.font !== "theme").map((m) => m.opt.font)])];

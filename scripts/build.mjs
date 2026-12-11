@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  SAMPLE_DATA, imageSize, isVideo, neededFonts, neededImages, parseSettings, render, resolve, writeSettings,
+  SAMPLE_DATA, imageSize, isVideo, loadFont, neededFonts, neededImages, parseSettings, render, resolve, writeSettings,
 } from "./render.mjs";
 import { readSettingsFile } from "./lib/config.mjs";
 
@@ -32,8 +32,8 @@ const EMPTY_DATA = { followers: 0, recentFollowers: [], commits: 0, pinned: [], 
 const settings = parseSettings(readSettingsFile(ROOT).text);
 const cfg = resolve(settings);
 const catalog = JSON.parse(read("scripts/icons.json"));
-const fonts = Object.fromEntries(neededFonts(cfg).filter((f) => existsSync(path(`fonts/${f}.json`)))
-  .map((f) => [f, JSON.parse(read(`fonts/${f}.json`))]));
+const fonts = Object.fromEntries(await Promise.all(neededFonts(cfg).filter((f) => existsSync(path(`fonts/${f}.json`)))
+  .map(async (f) => [f, await loadFont(f, (name) => JSON.parse(read(`fonts/${name}.json`)))])));
 const data = args.includes("--sample") ? SAMPLE_DATA : {
   ...readJson("data/github.json", EMPTY_DATA),
   feeds: readJson("data/feeds.json", {}),

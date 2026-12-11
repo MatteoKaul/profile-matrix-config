@@ -122,8 +122,11 @@ async function load() {
   renderAll();
 }
 
+const fontFiles = {}; // fonts/<name>.json as fetched; state.fonts holds them with borrowed parts filled in
+const fontFile = (name) => (fontFiles[name] ??= fetch(`../fonts/${name}.json`)
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`fonts/${name}.json not found`)))));
 async function font(name) {
-  state.fonts[name] ??= await fetch(`../fonts/${name}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`fonts/${name}.json not found`))));
+  state.fonts[name] ??= await R.loadFont(name, fontFile);
   return state.fonts[name];
 }
 
